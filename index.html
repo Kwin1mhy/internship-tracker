@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>สมุดสมัครฝึกงาน</title>
+  <meta name="description" content="เว็บสำหรับจดและติดตามการสมัครฝึกงาน ข้อมูลเก็บในเบราว์เซอร์ของผู้ใช้เอง">
+  <meta name="theme-color" content="#ffd43b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='%23fff' stroke='%232d1b57' stroke-width='2'/%3E%3Cpath d='M3 8a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v4H3z' fill='%23d9185f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="sunny">
+  <header class="top wrap">
+    <h1>สมุดสมัครฝึกงาน</h1>
+    <button class="btn btn-main" id="add" type="button">เพิ่มที่สมัคร</button>
+  </header>
+
+  <div class="wrap">
+    <section class="notice" id="sample-notice" hidden>
+      <p><strong>ตอนนี้เป็นข้อมูลตัวอย่าง</strong> เปิดไฟล์ข้อมูลของตัวเอง หรือล้างตัวอย่างแล้วเริ่มจดใหม่ได้เลย</p>
+      <div class="notice-actions">
+        <button class="btn" id="sample-import" type="button">เปิดไฟล์ข้อมูล</button>
+        <button class="btn" id="sample-clear" type="button">ล้างตัวอย่าง</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="next-title">
+      <h2 id="next-title">วันที่ต้องจำ</h2>
+      <ol class="leaves" id="leaves"></ol>
+      <p class="quiet" id="no-dates" hidden>ยังไม่มีวันปิดรับหรือวันสัมภาษณ์ที่กำลังจะถึง ใส่วันที่ในรายการ แล้ววันนั้นจะขึ้นตรงนี้</p>
+    </section>
+  </div>
+  </div>
+
+  <main class="wrap">
+    <section aria-labelledby="list-title">
+      <div class="list-head">
+        <h2 id="list-title">รายการทั้งหมด</h2>
+        <input id="search" type="search" placeholder="ค้นหาบริษัทหรือตำแหน่ง" aria-label="ค้นหาบริษัทหรือตำแหน่ง">
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="กรองตามสถานะ"></div>
+      <div id="list"></div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <h2>ข้อมูลอยู่ที่ไหน</h2>
+    <p>ทุกอย่างเก็บไว้ในเบราว์เซอร์นี้บนเครื่องนี้เท่านั้น ไม่ได้ส่งไปที่อื่น เครื่องอื่นจึงไม่เห็นข้อมูลชุดนี้ และถ้าล้างข้อมูลเบราว์เซอร์ รายการจะหาย ให้สำรองเป็นไฟล์เก็บไว้ แล้วเปิดไฟล์นั้นบนเครื่องอื่นได้</p>
+    <div class="foot-actions">
+      <button class="btn" id="export" type="button">สำรองข้อมูล</button>
+      <button class="btn" id="import" type="button">เปิดไฟล์ข้อมูล</button>
+      <span class="quiet" id="backup-note"></span>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </footer>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="form" novalidate>
+      <h2 id="editor-title"></h2>
+      <div class="grid">
+        <label class="full">บริษัท <input name="company" maxlength="200" autocomplete="off"><span class="error" id="company-error" hidden>ใส่ชื่อบริษัทก่อนบันทึก</span></label>
+        <label class="full">ตำแหน่ง <input name="position" maxlength="300" autocomplete="off"></label>
+        <label>สถานะ <select name="status"></select></label>
+        <label>วันปิดรับสมัคร <input name="deadline" type="date"></label>
+        <label>วันที่ส่ง <input name="sentDate" type="date"></label>
+        <label>วันสัมภาษณ์ <input name="interviewDate" type="date"></label>
+        <label>เวลาสัมภาษณ์ <input name="interviewTime" type="time"></label>
+        <label>รูปแบบสัมภาษณ์ <input name="interviewFormat" placeholder="เช่น ออนไลน์ หรือที่บริษัท" autocomplete="off"></label>
+        <label class="full">วิธีสมัคร <textarea name="how" rows="2"></textarea></label>
+        <label class="full">ลิงก์ประกาศ <input name="link" type="url" inputmode="url" placeholder="https://" autocomplete="off"><span class="error" id="link-error" hidden>ลิงก์ต้องขึ้นต้นด้วย https:// หรือ http://</span></label>
+        <label class="full">เอกสารที่ขอ <textarea name="docs" rows="2"></textarea></label>
+        <label class="full">โน้ต <textarea name="notes" rows="3"></textarea></label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-danger" id="delete" type="button">ลบ</button>
+        <span class="spacer"></span>
+        <button class="btn" id="cancel" type="button">ยกเลิก</button>
+        <button class="btn btn-main" type="submit">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-choice" aria-labelledby="import-title">
+    <h2 id="import-title">เปิดไฟล์ข้อมูล</h2>
+    <p id="import-text"></p>
+    <div class="stack">
+      <button class="btn btn-main" id="import-merge" type="button">รวมกับที่มีอยู่</button>
+      <button class="btn" id="import-replace" type="button">แทนที่ทั้งหมด</button>
+      <button class="btn" id="import-cancel" type="button">ยกเลิก</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button id="undo" type="button">เลิกทำ</button></div>
+
+  <noscript><p class="wrap">เว็บนี้ต้องเปิดใช้ JavaScript</p></noscript>
+  <script src="js/store.js"></script>
+  <script src="js/sample-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
