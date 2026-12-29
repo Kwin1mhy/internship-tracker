@@ -20,12 +20,25 @@ function updatesFromEnv() {
 async function read() {
   const file = await get(FILE, { access: "private", useCache: false });
   const stored = file ? await new Response(file.stream).json() : {};
-  return { all: mergeNewest(stored, updatesFromEnv()), etag: file ? file.blob.etag : null };
+  const all = mergeNewest(stored, updatesFromEnv());
+  const changed = Object.keys(all).some((id) => all[id] !== stored[id]);
+  return { all, changed, etag: file ? file.blob.etag : null };
+}
+
+function save(all, etag) {
+  return put(FILE, JSON.stringify(all), {
+    access: "private",
+    contentType: "application/json",
+    ...(etag ? { allowOverwrite: true, ifMatch: etag } : { allowOverwrite: false }),
+  });
 }
 
 exports.GET = async function () {
   try {
-    return json({ items: toList((await read()).all) });
+    const { all, changed, etag } = await read();
+    // เก็บรายการที่ส่งมาทาง environment variable ลงที่เก็บจริง ถ้าชนกับการบันทึกอื่น รอบหน้าจะลองใหม่เอง
+    if (changed) await save(all, etag).catch((error) => console.error("sync failed", error?.name));
+    return json({ items: toList(all) });
   } catch (error) {
     console.error("read failed", error?.name);
     return json({ error: "read" }, 500);
@@ -52,11 +65,7 @@ exports.POST = async function (request) {
     try {
       const { all, etag } = await read();
       const next = applyChanges(all, changes, Date.now());
-      await put(FILE, JSON.stringify(next), {
-        access: "private",
-        contentType: "application/json",
-        ...(etag ? { allowOverwrite: true, ifMatch: etag } : { allowOverwrite: false }),
-      });
+      await save(next, etag);
       return json({ items: toList(next) });
     } catch (error) {
       if (!(error instanceof BlobPreconditionFailedError)) {
