@@ -5,7 +5,7 @@
  * ทั้งเว็บรวมถึง API นี้อยู่หลัง Vercel Authentication (All Deployments)
  * ห้ามปิดการตั้งค่านั้น เพราะที่นี่ไม่มีระบบล็อกอินของตัวเอง
  */
-const { get, put, BlobPreconditionFailedError } = require("@vercel/blob");
+const { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } = require("@vercel/blob");
 const { mergeNewest, applyChanges, validChanges, toList } = require("../lib/items.js");
 
 const FILE = "items.json";
@@ -17,12 +17,35 @@ function updatesFromEnv() {
   return process.env.TRACKER_UPDATES ? JSON.parse(process.env.TRACKER_UPDATES) : {};
 }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+// ตัวไฟล์ที่ดาวน์โหลดอาจถูกบีบอัด ทำให้ etag มี W/ นำหน้า ต่างจากที่ head() คืนมา
+const sameTag = (a, b) => a.replace(/^W\//, "").replace(/"/g, "") === b.replace(/^W\//, "").replace(/"/g, "");
+
+/** อ่านไฟล์ให้ตรงกับเวอร์ชันล่าสุดที่ head() บอก เพราะหลังบันทึกใหม่ ๆ ไฟล์ที่ได้อาจยังเป็นฉบับก่อน */
+async function readStored() {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) await pause(150 * attempt);
+    let etag;
+    try {
+      etag = (await head(FILE)).etag;
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) return { stored: {}, etag: null };
+      throw error;
+    }
+    const file = await get(FILE, { access: "private", useCache: false });
+    if (file && sameTag(file.blob.etag, etag)) {
+      return { stored: await new Response(file.stream).json(), etag };
+    }
+    console.warn("stale read", attempt, file?.blob.etag, etag);
+  }
+  throw new Error("stale read");
+}
+
 async function read() {
-  const file = await get(FILE, { access: "private", useCache: false });
-  const stored = file ? await new Response(file.stream).json() : {};
+  const { stored, etag } = await readStored();
   const all = mergeNewest(stored, updatesFromEnv());
   const changed = Object.keys(all).some((id) => all[id] !== stored[id]);
-  return { all, changed, etag: file ? file.blob.etag : null };
+  return { all, changed, etag };
 }
 
 function save(all, etag) {
@@ -37,10 +60,10 @@ exports.GET = async function () {
   try {
     const { all, changed, etag } = await read();
     // เก็บรายการที่ส่งมาทาง environment variable ลงที่เก็บจริง ถ้าชนกับการบันทึกอื่น รอบหน้าจะลองใหม่เอง
-    if (changed) await save(all, etag).catch((error) => console.error("sync failed", error?.name));
+    if (changed) await save(all, etag).catch((error) => console.error("sync failed", error?.message));
     return json({ items: toList(all) });
   } catch (error) {
-    console.error("read failed", error?.name);
+    console.error("read failed", error?.message);
     return json({ error: "read" }, 500);
   }
 };
@@ -69,9 +92,11 @@ exports.POST = async function (request) {
       return json({ items: toList(next) });
     } catch (error) {
       if (!(error instanceof BlobPreconditionFailedError)) {
-        console.error("write failed", error?.name);
+        console.error("write failed", error?.message);
         return json({ error: "write" }, 500);
       }
+      console.warn("write conflict", attempt);
+      await pause(150 * (attempt + 1));
     }
   }
   return json({ error: "busy" }, 409);
