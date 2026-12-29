@@ -2,3 +2,7 @@
 *.json
 *.xlsx
 .DS_Store
+!vercel-app/package.json
+!vercel-app/package-lock.json
+!vercel-app/vercel.json
+node_modules/
